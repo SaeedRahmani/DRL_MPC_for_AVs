@@ -98,7 +98,7 @@ from this checkout.
 
 ```sh
 cd src_ray_version
-python3.11 -m venv .venv-eval && . .venv-eval/bin/activate
+python3.11 -m venv .venv && . .venv/bin/activate
 pip install --only-binary :all: --require-hashes -r benchmark/requirements.lock
 
 python -m benchmark.selfcheck          # optional, about 5 minutes: checks the properties listed below
@@ -150,6 +150,10 @@ The packaged `gym_adapter:evaluate` works without an extra adapter. Run `run.py`
   an arrival without collision.
 - **Refused calls.** A reset without a seed, a reset with `options`, a step after the end, and an
   unknown level name raise an error.
+
+Checked by hand, on one machine: three Python environments built separately from the pinned versions
+(installed with pip from the lock file, with uv from the lock file, and together with Ray and Torch)
+gave identical trajectories.
 
 Not checked: identical trajectories on another CPU type or operating system.
 
