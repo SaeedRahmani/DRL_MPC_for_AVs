@@ -271,10 +271,12 @@ def check_threads(directory: Path) -> None:
         env = {**os.environ, "OMP_NUM_THREADS": threads, "OPENBLAS_NUM_THREADS": threads, "MKL_NUM_THREADS": threads}
         done = subprocess.run([sys.executable, "-m", "benchmark.selfcheck", "--fingerprints"], cwd=benchmark.SRC_ROOT,
                               env=env, capture_output=True, text=True, timeout=1800)
-        if done.returncode:
+        # The solver library also writes to stdout, and not always before the result line.
+        lines = [line for line in done.stdout.splitlines() if line.startswith('{"')]
+        if done.returncode or not lines:
             report("threads", "FAIL", f"the run with {threads} thread(s) failed: {done.stderr[-400:]}")
             return
-        outputs[threads] = json.loads(done.stdout.strip().splitlines()[-1])
+        outputs[threads] = json.loads(lines[-1])
     different = [key for key in outputs["1"] if outputs["1"][key] != outputs["4"][key]]
     report("threads", "FAIL" if different else "PASS",
            f"{len(outputs['1']) - len(different)} of {len(outputs['1'])} episodes are identical with 1 and 4 threads"
@@ -302,8 +304,9 @@ def main(argv=None) -> int:
     with tempfile.TemporaryDirectory(prefix="mpcrl-selfcheck-") as temporary:
         directory = Path(temporary)
         if args.fingerprints:
-            # Environment code prints to stdout. The caller reads the last line only.
-            print(json.dumps(fingerprints(directory)))
+            # The environment and the solver library also print to stdout.
+            # A caller must take the line that starts with {" .
+            print(json.dumps(fingerprints(directory)), flush=True)
             return 0
         for name in args.only or CHECKS:
             CHECKS[name](directory)

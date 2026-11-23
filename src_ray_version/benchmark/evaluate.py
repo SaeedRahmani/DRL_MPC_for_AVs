@@ -26,7 +26,6 @@ import math
 import os
 import platform
 import subprocess
-import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timezone
@@ -189,6 +188,18 @@ def sha256_file(path) -> str:
     return value.hexdigest()
 
 
+def portable_path(path) -> str:
+    """The path inside ``src_ray_version``, or only the file name for a file outside it.
+
+    Result files are shared. They must not carry the directory names of one machine.
+    """
+    path = Path(path).resolve()
+    try:
+        return path.relative_to(benchmark.SRC_ROOT.resolve()).as_posix()
+    except ValueError:
+        return path.name
+
+
 def provenance() -> dict:
     def git(*args):
         try:
@@ -258,7 +269,8 @@ def evaluate(method: str, level: str, seeds: list[int], loader: str | None = Non
             "seeding": "env.reset(seed=seed) on a new simulator instance per episode",
             "success": "ego on an exit lane, at least 25 m along it, no collision, within the step limit",
         },
-        "artifact": None if method != "policy" else {"path": artifact, "sha256": sha256_file(artifact), "loader": loader},
+        "artifact": None if method != "policy" else {"path": portable_path(artifact), "sha256": sha256_file(artifact),
+                                                     "loader": loader},
         "provenance": provenance(),
         "wall_seconds": time.perf_counter() - started,
         "workers": workers,
@@ -287,7 +299,7 @@ def main(argv=None) -> int:
     if not seeds:
         parser.error("No seeds given.")
     result = evaluate(args.method, args.level, seeds, args.loader, args.artifact, args.workers, not args.quiet)
-    result["command"] = " ".join(sys.argv if argv is None else ["benchmark.evaluate", *argv])
+    result["seed_source"] = args.seeds if args.seeds else f"file {Path(args.seed_file).name}"
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=1, allow_nan=False) + "\n")
