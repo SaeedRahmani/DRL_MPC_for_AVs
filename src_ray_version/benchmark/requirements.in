@@ -1,0 +1,16 @@
+# Simulator and evaluation only. Training dependencies (Ray, Torch) are not needed.
+#
+# The versions are those of the environment that trained and evaluated the
+# policies in this repository (src_ray_version/requirements.txt for the first
+# four, the installed versions for the others).
+#
+# Regenerate the lock file after a change:
+#   uv pip compile requirements.in -o requirements.lock --python-version 3.11 --generate-hashes
+numpy==2.2.4
+gymnasium==1.0.0
+casadi==3.6.7
+shapely==2.0.7
+pandas==3.0.5
+pygame==2.6.1
+scipy==1.17.1
+matplotlib==3.11.2
