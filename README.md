@@ -2,6 +2,11 @@
 
 A framework for integrating Model Predictive Control (MPC) and Single-agent Reinforcement Learning (RL) for autonomous vehicle control in complex unsignalized intersection driving environments. The primary focus is on optimizing vehicle trajectories and control strategies using MPC, with future extensions for RL enhancements.
 
+> **Where to look.** The code for the paper ([arXiv:2604.13891](https://arxiv.org/abs/2604.13891)) is the RLlib version in
+> [`src_ray_version/`](src_ray_version/README.md). The top-level folders (`agents/`, `envs/`, `main/`, `trainers/`)
+> and the rest of this page describe an older Stable-Baselines3 version.
+> To score a controller with fixed seeds, see [`EVAL.md`](EVAL.md).
+
 ## Installation
 
 Clone the repository:
