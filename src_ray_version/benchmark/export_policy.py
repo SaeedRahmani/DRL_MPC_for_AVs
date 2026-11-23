@@ -15,6 +15,13 @@ Checks before the file is accepted:
    ``Policy.compute_single_action(observation, explore=False)`` agree within ``--tolerance``.
 2. In seeded episodes driven by the RLlib policy, the exported network gives
    the same action at every step, within the same tolerance.
+
+Both checks compare actions after the limit to [-1, 1]. RLlib returns the mean
+of the action distribution without that limit, so its action can be outside
+the action space for an unusual observation. The environment limits the
+reference speed to 0..15 m/s, which has the same effect as the limit on the
+action. The exported policy applies the limit itself, so its output is always
+inside the declared action space.
 """
 from __future__ import annotations
 
@@ -110,14 +117,19 @@ def main(argv=None) -> int:
     weights, biases, activation = extract_network(rllib_policy)
     exported = policies.MLPPolicy(weights, biases, activation, args.description)
 
+    def limited(action) -> np.ndarray:
+        """The action as the environment uses it."""
+        return np.clip(np.asarray(action, dtype=np.float32).reshape(-1), -1.0, 1.0)
+
     # 1. Random observations, in the range of the normalised features and beyond it.
     rng = np.random.default_rng(0)
-    worst_random = 0.0
+    worst_random, outside_action_space = 0.0, 0
     for index in range(args.random_observations):
         scale = (0.5, 1.0, 3.0)[index % 3]
         observation = (rng.normal(size=policies.OBSERVATION_SIZE) * scale).astype(np.float32)
         reference = np.asarray(rllib_policy.compute_single_action(observation, explore=False)[0], dtype=np.float32).reshape(-1)
-        worst_random = max(worst_random, float(np.max(np.abs(exported.act(observation) - reference))))
+        outside_action_space += int(np.any(np.abs(reference) > 1.0))
+        worst_random = max(worst_random, float(np.max(np.abs(exported.act(observation) - limited(reference)))))
 
     # 2. Seeded episodes driven by the RLlib policy.
     import gymnasium as gym
@@ -129,7 +141,9 @@ def main(argv=None) -> int:
             driven = rollout(env, recorder, seed)
         finally:
             env.close()
-        difference = max(float(np.max(np.abs(exported.act(o) - a))) for o, a in zip(recorder.observations, recorder.actions))
+        difference = max(float(np.max(np.abs(exported.act(o) - limited(a))))
+                         for o, a in zip(recorder.observations, recorder.actions))
+        outside = sum(int(np.any(np.abs(a) > 1.0)) for a in recorder.actions)
         worst_episode = max(worst_episode, difference)
         env = gym.make(eval_env.REFSPEED_ENV_ID, level=args.level)
         try:
@@ -137,7 +151,7 @@ def main(argv=None) -> int:
         finally:
             env.close()
         episodes.append({"seed": seed, "steps": driven["steps"], "outcome": driven["infos"][-1]["outcome"],
-                         "max_action_difference": difference,
+                         "max_action_difference": difference, "rllib_actions_outside_action_space": outside,
                          "exported_outcome": repeated["infos"][-1]["outcome"], "exported_steps": repeated["steps"],
                          "identical_trajectory": driven["trace_sha256"] == repeated["trace_sha256"]})
 
@@ -146,7 +160,9 @@ def main(argv=None) -> int:
         "checkpoint": str(Path(args.checkpoint).resolve()),
         "layers": [policies.OBSERVATION_SIZE] + [int(w.shape[0]) for w in weights],
         "activation": activation,
+        "compared": "actions after the limit to [-1, 1], as the environment uses them",
         "random_observations": args.random_observations,
+        "rllib_actions_outside_action_space_random": outside_action_space,
         "max_action_difference_random": worst_random,
         "max_action_difference_episodes": worst_episode,
         "tolerance": args.tolerance,
