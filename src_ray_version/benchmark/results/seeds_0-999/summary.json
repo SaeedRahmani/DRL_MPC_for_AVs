@@ -1,0 +1,551 @@
+{
+ "format": "mpcrl-intersection-reference-summary-v1",
+ "seeds": "0-999",
+ "max_episode_steps": 130,
+ "packages": {
+  "numpy": "2.2.4",
+  "gymnasium": "1.0.0",
+  "casadi": "3.6.7",
+  "shapely": "2.0.7",
+  "scipy": "1.17.1",
+  "pandas": "3.0.5",
+  "pygame": "2.6.1"
+ },
+ "python": "3.11.15",
+ "interval": "95% Wilson score interval",
+ "note": "A constant policy file made again with `python -m benchmark.policies constant --speed <v>` has other bytes and another SHA-256 than the file of a run. It gives the same trajectories.",
+ "runs": [
+  {
+   "run": "pure_mpc_L1",
+   "method": "mpc",
+   "level": "L1",
+   "traffic": {
+    "initial_vehicle_count": 2,
+    "spawn_probability": 0.1
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 912,
+    "collision": 87,
+    "off_road": 0,
+    "timeout": 1
+   },
+   "success_rate": 0.912,
+   "success_rate_ci95": [
+    0.8928,
+    0.928
+   ],
+   "mean_steps": 87.89,
+   "mean_ego_speed": 8.878,
+   "controller": "pure_mpc",
+   "constant_reference_speed_mps": null,
+   "artifact_sha256": null,
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-24T06:15:33Z"
+  },
+  {
+   "run": "constant_10mps_L1",
+   "method": "policy",
+   "level": "L1",
+   "traffic": {
+    "initial_vehicle_count": 2,
+    "spawn_probability": 0.1
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 912,
+    "collision": 86,
+    "off_road": 0,
+    "timeout": 2
+   },
+   "success_rate": 0.912,
+   "success_rate_ci95": [
+    0.8928,
+    0.928
+   ],
+   "mean_steps": 87.93,
+   "mean_ego_speed": 8.876,
+   "controller": "constant_10mps",
+   "constant_reference_speed_mps": 10.0,
+   "artifact_sha256": "6d5089c22bbb4a78e6501ab076668a26380f11143625579977da035b70ff198f",
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-24T06:17:35Z"
+  },
+  {
+   "run": "mpcrl_retrained_ckpt11_L1",
+   "method": "policy",
+   "level": "L1",
+   "traffic": {
+    "initial_vehicle_count": 2,
+    "spawn_probability": 0.1
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 910,
+    "collision": 89,
+    "off_road": 0,
+    "timeout": 1
+   },
+   "success_rate": 0.91,
+   "success_rate_ci95": [
+    0.8907,
+    0.9262
+   ],
+   "mean_steps": 88.43,
+   "mean_ego_speed": 8.816,
+   "controller": "mpcrl_retrained_ckpt11",
+   "constant_reference_speed_mps": null,
+   "artifact_sha256": "be3ca0637fb90dd49e336d25dfaf38f1b61158bc6037998a734173e87ef794fa",
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-24T06:19:33Z"
+  },
+  {
+   "run": "constant_12.5mps_L1",
+   "method": "policy",
+   "level": "L1",
+   "traffic": {
+    "initial_vehicle_count": 2,
+    "spawn_probability": 0.1
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 977,
+    "collision": 23,
+    "off_road": 0,
+    "timeout": 0
+   },
+   "success_rate": 0.977,
+   "success_rate_ci95": [
+    0.9657,
+    0.9846
+   ],
+   "mean_steps": 84.02,
+   "mean_ego_speed": 10.082,
+   "controller": "constant_12.5mps",
+   "constant_reference_speed_mps": 12.5,
+   "artifact_sha256": "897250151a8994e7e63d595501deda94b814c3b4b6006e299ec42660d2d12b69",
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-29T02:38:02Z"
+  },
+  {
+   "run": "constant_15mps_L1",
+   "method": "policy",
+   "level": "L1",
+   "traffic": {
+    "initial_vehicle_count": 2,
+    "spawn_probability": 0.1
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 990,
+    "collision": 10,
+    "off_road": 0,
+    "timeout": 0
+   },
+   "success_rate": 0.99,
+   "success_rate_ci95": [
+    0.9817,
+    0.9946
+   ],
+   "mean_steps": 80.49,
+   "mean_ego_speed": 10.848,
+   "controller": "constant_15mps",
+   "constant_reference_speed_mps": 15.0,
+   "artifact_sha256": "62061353f6d4191afe45aa2d3b6a42cfad5d4baff681d2d0dccda0d5e7f112a1",
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-29T02:42:22Z"
+  },
+  {
+   "run": "pure_mpc_L2",
+   "method": "mpc",
+   "level": "L2",
+   "traffic": {
+    "initial_vehicle_count": 5,
+    "spawn_probability": 0.3
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 751,
+    "collision": 249,
+    "off_road": 0,
+    "timeout": 0
+   },
+   "success_rate": 0.751,
+   "success_rate_ci95": [
+    0.7233,
+    0.7768
+   ],
+   "mean_steps": 84.44,
+   "mean_ego_speed": 8.531,
+   "controller": "pure_mpc",
+   "constant_reference_speed_mps": null,
+   "artifact_sha256": null,
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-24T06:21:33Z"
+  },
+  {
+   "run": "constant_10mps_L2",
+   "method": "policy",
+   "level": "L2",
+   "traffic": {
+    "initial_vehicle_count": 5,
+    "spawn_probability": 0.3
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 751,
+    "collision": 249,
+    "off_road": 0,
+    "timeout": 0
+   },
+   "success_rate": 0.751,
+   "success_rate_ci95": [
+    0.7233,
+    0.7768
+   ],
+   "mean_steps": 84.43,
+   "mean_ego_speed": 8.533,
+   "controller": "constant_10mps",
+   "constant_reference_speed_mps": 10.0,
+   "artifact_sha256": "6d5089c22bbb4a78e6501ab076668a26380f11143625579977da035b70ff198f",
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-24T06:23:41Z"
+  },
+  {
+   "run": "mpcrl_retrained_ckpt11_L2",
+   "method": "policy",
+   "level": "L2",
+   "traffic": {
+    "initial_vehicle_count": 5,
+    "spawn_probability": 0.3
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 752,
+    "collision": 245,
+    "off_road": 0,
+    "timeout": 3
+   },
+   "success_rate": 0.752,
+   "success_rate_ci95": [
+    0.7243,
+    0.7778
+   ],
+   "mean_steps": 85.08,
+   "mean_ego_speed": 8.456,
+   "controller": "mpcrl_retrained_ckpt11",
+   "constant_reference_speed_mps": null,
+   "artifact_sha256": "be3ca0637fb90dd49e336d25dfaf38f1b61158bc6037998a734173e87ef794fa",
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-24T06:25:48Z"
+  },
+  {
+   "run": "constant_12.5mps_L2",
+   "method": "policy",
+   "level": "L2",
+   "traffic": {
+    "initial_vehicle_count": 5,
+    "spawn_probability": 0.3
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 823,
+    "collision": 177,
+    "off_road": 0,
+    "timeout": 0
+   },
+   "success_rate": 0.823,
+   "success_rate_ci95": [
+    0.7981,
+    0.8454
+   ],
+   "mean_steps": 81.57,
+   "mean_ego_speed": 9.595,
+   "controller": "constant_12.5mps",
+   "constant_reference_speed_mps": 12.5,
+   "artifact_sha256": "897250151a8994e7e63d595501deda94b814c3b4b6006e299ec42660d2d12b69",
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-29T02:40:16Z"
+  },
+  {
+   "run": "constant_15mps_L2",
+   "method": "policy",
+   "level": "L2",
+   "traffic": {
+    "initial_vehicle_count": 5,
+    "spawn_probability": 0.3
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 826,
+    "collision": 174,
+    "off_road": 0,
+    "timeout": 0
+   },
+   "success_rate": 0.826,
+   "success_rate_ci95": [
+    0.8013,
+    0.8482
+   ],
+   "mean_steps": 77.68,
+   "mean_ego_speed": 10.293,
+   "controller": "constant_15mps",
+   "constant_reference_speed_mps": 15.0,
+   "artifact_sha256": "62061353f6d4191afe45aa2d3b6a42cfad5d4baff681d2d0dccda0d5e7f112a1",
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-29T02:44:33Z"
+  },
+  {
+   "run": "pure_mpc_L3",
+   "method": "mpc",
+   "level": "L3",
+   "traffic": {
+    "initial_vehicle_count": 10,
+    "spawn_probability": 0.6
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 614,
+    "collision": 371,
+    "off_road": 0,
+    "timeout": 15
+   },
+   "success_rate": 0.614,
+   "success_rate_ci95": [
+    0.5834,
+    0.6437
+   ],
+   "mean_steps": 82.64,
+   "mean_ego_speed": 8.151,
+   "controller": "pure_mpc",
+   "constant_reference_speed_mps": null,
+   "artifact_sha256": null,
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-24T06:28:04Z"
+  },
+  {
+   "run": "constant_10mps_L3",
+   "method": "policy",
+   "level": "L3",
+   "traffic": {
+    "initial_vehicle_count": 10,
+    "spawn_probability": 0.6
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 615,
+    "collision": 369,
+    "off_road": 0,
+    "timeout": 16
+   },
+   "success_rate": 0.615,
+   "success_rate_ci95": [
+    0.5845,
+    0.6447
+   ],
+   "mean_steps": 82.68,
+   "mean_ego_speed": 8.15,
+   "controller": "constant_10mps",
+   "constant_reference_speed_mps": 10.0,
+   "artifact_sha256": "6d5089c22bbb4a78e6501ab076668a26380f11143625579977da035b70ff198f",
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-24T06:30:20Z"
+  },
+  {
+   "run": "mpcrl_retrained_ckpt11_L3",
+   "method": "policy",
+   "level": "L3",
+   "traffic": {
+    "initial_vehicle_count": 10,
+    "spawn_probability": 0.6
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 607,
+    "collision": 381,
+    "off_road": 0,
+    "timeout": 12
+   },
+   "success_rate": 0.607,
+   "success_rate_ci95": [
+    0.5764,
+    0.6368
+   ],
+   "mean_steps": 82.4,
+   "mean_ego_speed": 8.11,
+   "controller": "mpcrl_retrained_ckpt11",
+   "constant_reference_speed_mps": null,
+   "artifact_sha256": "be3ca0637fb90dd49e336d25dfaf38f1b61158bc6037998a734173e87ef794fa",
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-24T06:32:39Z"
+  },
+  {
+   "run": "constant_0mps_L3",
+   "method": "policy",
+   "level": "L3",
+   "traffic": {
+    "initial_vehicle_count": 10,
+    "spawn_probability": 0.6
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 262,
+    "collision": 389,
+    "off_road": 0,
+    "timeout": 349
+   },
+   "success_rate": 0.262,
+   "success_rate_ci95": [
+    0.2357,
+    0.2901
+   ],
+   "mean_steps": 103.77,
+   "mean_ego_speed": 6.116,
+   "controller": "constant_0mps",
+   "constant_reference_speed_mps": 0.0,
+   "artifact_sha256": "a9be8cc433bcf5526fd2295ebfcb62388b19b69c13cae0c29398c0250eeeb25e",
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-24T06:35:28Z"
+  },
+  {
+   "run": "constant_2.5mps_L3",
+   "method": "policy",
+   "level": "L3",
+   "traffic": {
+    "initial_vehicle_count": 10,
+    "spawn_probability": 0.6
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 553,
+    "collision": 420,
+    "off_road": 0,
+    "timeout": 27
+   },
+   "success_rate": 0.553,
+   "success_rate_ci95": [
+    0.522,
+    0.5836
+   ],
+   "mean_steps": 85.36,
+   "mean_ego_speed": 7.581,
+   "controller": "constant_2.5mps",
+   "constant_reference_speed_mps": 2.5,
+   "artifact_sha256": "dcd9cccd8a703deb5e75ac7c01fe92298f75a72bd1a5e2dc7c637c04955bcae6",
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-24T06:37:49Z"
+  },
+  {
+   "run": "constant_5mps_L3",
+   "method": "policy",
+   "level": "L3",
+   "traffic": {
+    "initial_vehicle_count": 10,
+    "spawn_probability": 0.6
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 574,
+    "collision": 411,
+    "off_road": 0,
+    "timeout": 15
+   },
+   "success_rate": 0.574,
+   "success_rate_ci95": [
+    0.5431,
+    0.6043
+   ],
+   "mean_steps": 82.83,
+   "mean_ego_speed": 7.823,
+   "controller": "constant_5mps",
+   "constant_reference_speed_mps": 5.0,
+   "artifact_sha256": "79edd6228c79a180698210b21073567b1cdf53c8e86864476837748631710517",
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-24T06:40:16Z"
+  },
+  {
+   "run": "constant_7.5mps_L3",
+   "method": "policy",
+   "level": "L3",
+   "traffic": {
+    "initial_vehicle_count": 10,
+    "spawn_probability": 0.6
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 600,
+    "collision": 386,
+    "off_road": 0,
+    "timeout": 14
+   },
+   "success_rate": 0.6,
+   "success_rate_ci95": [
+    0.5693,
+    0.6299
+   ],
+   "mean_steps": 82.41,
+   "mean_ego_speed": 8.038,
+   "controller": "constant_7.5mps",
+   "constant_reference_speed_mps": 7.5,
+   "artifact_sha256": "4558d9cf715d00f4b7f9d1f8a43334662b6585542c11039ce6ff4cd8446c0966",
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-24T06:42:32Z"
+  },
+  {
+   "run": "constant_12.5mps_L3",
+   "method": "policy",
+   "level": "L3",
+   "traffic": {
+    "initial_vehicle_count": 10,
+    "spawn_probability": 0.6
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 640,
+    "collision": 354,
+    "off_road": 0,
+    "timeout": 6
+   },
+   "success_rate": 0.64,
+   "success_rate_ci95": [
+    0.6098,
+    0.6692
+   ],
+   "mean_steps": 77.69,
+   "mean_ego_speed": 9.088,
+   "controller": "constant_12.5mps",
+   "constant_reference_speed_mps": 12.5,
+   "artifact_sha256": "897250151a8994e7e63d595501deda94b814c3b4b6006e299ec42660d2d12b69",
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-24T06:44:54Z"
+  },
+  {
+   "run": "constant_15mps_L3",
+   "method": "policy",
+   "level": "L3",
+   "traffic": {
+    "initial_vehicle_count": 10,
+    "spawn_probability": 0.6
+   },
+   "episodes": 1000,
+   "counts": {
+    "success": 664,
+    "collision": 334,
+    "off_road": 0,
+    "timeout": 2
+   },
+   "success_rate": 0.664,
+   "success_rate_ci95": [
+    0.6341,
+    0.6926
+   ],
+   "mean_steps": 74.75,
+   "mean_ego_speed": 9.718,
+   "controller": "constant_15mps",
+   "constant_reference_speed_mps": 15.0,
+   "artifact_sha256": "62061353f6d4191afe45aa2d3b6a42cfad5d4baff681d2d0dccda0d5e7f112a1",
+   "git_commit": "eaf1f0b71fab336c84535ba3cdee4ff73cb8419e",
+   "created_utc": "2026-11-24T06:47:14Z"
+  }
+ ]
+}

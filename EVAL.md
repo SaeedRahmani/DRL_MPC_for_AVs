@@ -81,6 +81,7 @@ action = policy.act(observation)   # 86 floats -> array of 1 float in [-1, 1]
 | File in `src_ray_version/benchmark/artifacts/` | What it is |
 |---|---|
 | `constant_10mps.npz` | Always commands 10 m/s, the nominal speed of the pure MPC controller. No learning. |
+| `constant_15mps.npz` | Always commands 15 m/s, the maximum. No learning. **The best policy found so far: the score to beat.** |
 | `mpcrl_retrained_ckpt11.npz` | PPO policy (86-512-256 tanh network), retrained in September 2026 with the hyper-parameters of the paper. **It is not the checkpoint behind the tables of the paper.** |
 
 `python -m benchmark.export_policy` writes such a file from an RLlib PPO checkpoint. It refuses to
@@ -155,7 +156,11 @@ Checked by hand, on one machine: three Python environments built separately from
 (installed with pip from the lock file, with uv from the lock file, and together with Ray and Torch)
 gave identical trajectories.
 
-Not checked: identical trajectories on another CPU type or operating system.
+Checked by hand, on a second machine with another Intel CPU model (Xeon Gold 6248R and 6226R): the
+trajectories of seeds 0 to 99 at L3 were identical for pure MPC, `constant_10mps.npz` and
+`mpcrl_retrained_ckpt11.npz`.
+
+Not checked: identical trajectories on another CPU family or operating system.
 
 ## Differences from the evaluation in the paper
 
@@ -175,33 +180,57 @@ This protocol uses a new simulator instance for every episode, which removes the
 
 ## Reference results
 
-Traffic level L3, seeds 0 to 99, measured with `benchmark.evaluate` at commit `03113fc`. The result
-files, with one record per seed, are in `src_ray_version/benchmark/results/L3_seeds_0-99/`.
+Seeds 0 to 999 at each traffic level, measured with `benchmark.evaluate` at commit `eaf1f0b` on two
+compute nodes of one cluster. Success rate, with the 95% Wilson interval in parentheses.
 
-| Controller | Success | 95% interval | Collision | Timeout | Off-road |
-|---|---|---|---|---|---|
-| Pure MPC (`--method mpc`) | 54.0% | 44.3% to 63.4% | 45.0% | 1.0% | 0.0% |
-| `constant_10mps.npz` | 54.0% | 44.3% to 63.4% | 45.0% | 1.0% | 0.0% |
-| `mpcrl_retrained_ckpt11.npz` | 59.0% | 49.2% to 68.1% | 40.0% | 1.0% | 0.0% |
+| Controller | L1 | L2 | L3 |
+|---|---|---|---|
+| Pure MPC (`--method mpc`) | 91.2% (89.3 to 92.8) | 75.1% (72.3 to 77.7) | 61.4% (58.3 to 64.4) |
+| `constant_10mps.npz` | 91.2% (89.3 to 92.8) | 75.1% (72.3 to 77.7) | 61.5% (58.4 to 64.5) |
+| `constant_15mps.npz` | **99.0%** (98.2 to 99.5) | **82.6%** (80.1 to 84.8) | **66.4%** (63.4 to 69.3) |
+| `mpcrl_retrained_ckpt11.npz` | 91.0% (89.1 to 92.6) | 75.2% (72.4 to 77.8) | 60.7% (57.6 to 63.7) |
+
+Constant reference speed at L3, 1,000 seeds each:
+
+| Commanded speed | 0 m/s | 2.5 | 5 | 7.5 | 10 | 12.5 | 15 m/s |
+|---|---|---|---|---|---|---|---|
+| Success | 26.2% | 55.3% | 57.4% | 60.0% | 61.5% | 64.0% | 66.4% |
+| Collision | 38.9% | 42.0% | 41.1% | 38.6% | 36.9% | 35.4% | 33.4% |
+| Timeout | 34.9% | 2.7% | 1.5% | 1.4% | 1.6% | 0.6% | 0.2% |
+
+A constant command of 12.5 m/s gave 97.7% at L1 and 82.3% at L2. No episode ended off the road.
+
+`src_ray_version/benchmark/results/seeds_0-999/` holds `summary.json` (the counts of each run) and
+`outcomes.csv` (the outcome and the number of steps for each seed and run). `results/L3_seeds_0-99/`
+holds the complete result files of the first 100 seeds at commit `bf80f73`, with a SHA-256 of each
+trajectory.
 
 Read these numbers with care.
 
-- **One hundred episodes give an interval of about 10 points on each side.** The table shows that the
-  harness works. It does not rank the controllers. An evaluation with 1,000 seeds per level is not
-  done yet.
-- **Seeds 0 to 99 were used to select checkpoint 11** from 49 checkpoints in September 2026. The score
-  of that policy on these seeds is biased upward.
-- `constant_10mps.npz` and pure MPC had the same outcome for all 100 seeds. Their trajectories are not
-  identical.
-- On the same seeds, the MPC-RL policy succeeded in 7 episodes in which pure MPC failed, and failed in
-  2 in which pure MPC succeeded (exact McNemar test, p = 0.18).
-- A second run of the three evaluations gave the same trajectory for every seed.
-- The paper reports 62.8% for pure MPC and 67.3% for MPC-RL at this traffic level. Those numbers come
-  from 1,000 episodes without seeds, from another checkpoint, and from the evaluation scripts
-  described above. They were not reproduced here.
+- **The scores to beat are those of the constant maximum command: 99.0%, 82.6% and 66.4%.** The
+  success rate rises with the commanded speed, and `constant_15mps.npz` is the best policy found so
+  far. It needs no learning. On the same seeds it succeeded where pure MPC failed in 80, 121 and 126
+  episodes at L1, L2 and L3, and failed where pure MPC succeeded in 2, 46 and 76 (exact McNemar test,
+  p < 0.001 at each level).
+- **The retrained MPC-RL policy does not differ from pure MPC.** Paired on the same seeds: p = 0.82
+  at L1, 1.00 at L2 and 0.57 at L3. Seeds 0 to 99 were used to select checkpoint 11 from 49
+  checkpoints in September 2026. On those 100 seeds it scored 59% against 54% for pure MPC. On seeds
+  100 to 999 it scored 60.9% against 62.2%. The first difference was selection on a small sample.
+- **These numbers are not a comparison with the tables of the paper.** The protocol differs from the
+  evaluation scripts of the paper (see above), and the MPC-RL policy of the paper has not been
+  measured with this protocol. The policy file of this benchmark is another checkpoint, from a later
+  training run.
+- `constant_10mps.npz` and pure MPC had the same outcome in 998, 1,000 and 996 of 1,000 seeds at L1,
+  L2 and L3. Their trajectories are not identical.
+- One thousand episodes give an interval of about 3 points on each side at L3. A difference of 1 or 2
+  points between two controllers is not a result.
 
 ## Limits
 
+- **The reference speed has limited authority over the real speed.** At L3 the mean speed of the ego
+  vehicle was 6.1 m/s with a constant command of 0 m/s, and 9.7 m/s with a constant command of
+  15 m/s. A command of 0 m/s does not stop the vehicle: 26.2% of those episodes arrive. This is the
+  behavior of the environments of the paper. This protocol does not change it.
 - **Any exit lane counts as arrival.** `has_arrived` does not test the destination. In this benchmark
   the MPC follows a fixed left-turn path, so the policy cannot choose another exit. A benchmark in
   which the policy steers must test the destination.
