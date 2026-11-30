@@ -34,12 +34,13 @@ def report(name: str, status: str, detail: str, **data) -> None:
     print(f"[{status:<4}] {name}: {detail}", flush=True)
 
 
-def constant(speed: float) -> policies.ConstantPolicy:
-    return policies.ConstantPolicy(policies.speed_to_action(speed))
+def pure_mpc(speed: float) -> policies.FixedSpeedPolicy:
+    """Pure MPC with the desired speed fixed at ``speed`` m/s."""
+    return policies.FixedSpeedPolicy(policies.speed_to_action(speed))
 
 
-def constant_file(directory: Path, speed: float) -> str:
-    return str(policies.save_constant(directory / f"constant_{speed:g}.npz", policies.speed_to_action(speed)))
+def pure_mpc_file(directory: Path, speed: float) -> str:
+    return str(policies.save_fixed_speed(directory / f"pure_mpc_{speed:g}mps.npz", policies.speed_to_action(speed)))
 
 
 def raw_env(base_id: str, level: str) -> gym.Env:
@@ -58,7 +59,7 @@ def raw_outcome(env) -> str:
 
 def check_determinism(directory: Path) -> None:
     """The same seed gives the same episode, bit for bit."""
-    artifact = constant_file(directory, 10.0)
+    artifact = pure_mpc_file(directory, 10.0)
     cases = [("mpc", "L1", 0), ("mpc", "L3", 0), ("mpc", "L3", 1), ("policy", "L1", 0), ("policy", "L3", 0), ("policy", "L3", 1)]
     different = []
     for method, level, seed in cases:
@@ -73,14 +74,14 @@ def check_determinism(directory: Path) -> None:
 
 def check_order_independence(directory: Path) -> None:
     """One evaluation environment object gives the same episode for a seed, whatever ran before."""
-    policy = constant(10.0)
+    policy = pure_mpc(10.0)
     env = gym.make(eval_env.REFSPEED_ENV_ID, level="L3")
     try:
         first = {seed: rollout(env, policy, seed)["trace_sha256"] for seed in (3, 4)}
         second = {seed: rollout(env, policy, seed)["trace_sha256"] for seed in (4, 3)}
     finally:
         env.close()
-    fresh = run_episode("policy", "L3", 4, "benchmark.policies:load", constant_file(directory, 10.0))["trace_sha256"]
+    fresh = run_episode("policy", "L3", 4, "benchmark.policies:load", pure_mpc_file(directory, 10.0))["trace_sha256"]
     ok = first == second and first[4] == fresh
     report("order_independence", "PASS" if ok else "FAIL",
            "a reused evaluation environment gives the same episodes in another order and in a new process object"
@@ -89,7 +90,7 @@ def check_order_independence(directory: Path) -> None:
 
 def check_horizon(directory: Path) -> None:
     """The training environment stops at step 131. The evaluation environment stops at step 130."""
-    stop = constant(0.0)
+    stop = pure_mpc(0.0)
     for seed in range(20):
         env = raw_env(eval_env.BASE_ENV_IDS[eval_env.REFSPEED_ENV_ID], "L1")
         try:
@@ -122,8 +123,8 @@ def check_horizon(directory: Path) -> None:
 def check_success_flag(directory: Path) -> None:
     """``info["success"]`` is a boolean, true only on the last step of an arrival."""
     problems, outcomes = [], {}
-    cases = [(constant(10.0), "L1", seed) for seed in range(3)] + [(constant(10.0), "L3", seed) for seed in range(6)] \
-        + [(constant(0.0), "L1", 0)]
+    cases = [(pure_mpc(10.0), "L1", seed) for seed in range(3)] + [(pure_mpc(10.0), "L3", seed) for seed in range(6)] \
+        + [(pure_mpc(0.0), "L1", 0)]
     for policy, level, seed in cases:
         env = gym.make(eval_env.REFSPEED_ENV_ID, level=level)
         try:
@@ -159,7 +160,7 @@ def check_guards(directory: Path) -> None:
                 problems.append(f"{label} was accepted")
             except ValueError:
                 pass
-        rollout(env, constant(10.0), 0)
+        rollout(env, pure_mpc(10.0), 0)
         try:
             env.step(np.zeros(1, dtype=np.float32))
             problems.append("step after the end of the episode was accepted")
@@ -192,12 +193,12 @@ def check_policy_file(directory: Path) -> None:
     action = loaded.act(observation)
     if action.shape != (1,) or action.dtype != np.float32 or not np.allclose(action, expected, atol=1e-6):
         problems.append(f"network output {action} differs from {expected}")
-    ten = policies.load(constant_file(directory, 10.0))
+    ten = policies.load(pure_mpc_file(directory, 10.0))
     if abs(policies.action_to_speed(ten.act(observation)[0]) - 10.0) > 1e-5:
-        problems.append("the constant policy does not command 10 m/s")
+        problems.append("the fixed-speed policy does not set 10 m/s")
     for label, call in (("wrong observation size", lambda: loaded.act(np.zeros(80, dtype=np.float32))),
                         ("observation with NaN", lambda: loaded.act(np.full(policies.OBSERVATION_SIZE, np.nan))),
-                        ("constant action above 1", lambda: policies.save_constant(directory / "bad.npz", 1.5))):
+                        ("fixed-speed action above 1", lambda: policies.save_fixed_speed(directory / "bad.npz", 1.5))):
         try:
             call()
             problems.append(f"{label} was accepted")
@@ -206,7 +207,7 @@ def check_policy_file(directory: Path) -> None:
     garbage = directory / "garbage.npz"
     garbage.write_bytes(b"this is not a policy file")
     other = directory / "other_format.npz"
-    np.savez(other, format=np.array("something-else"), kind=np.array("constant"), action=np.zeros(1))
+    np.savez(other, format=np.array("something-else"), kind=np.array("fixed_speed"), action=np.zeros(1))
     for path in (garbage, other):
         try:
             policies.load(path)
@@ -215,7 +216,7 @@ def check_policy_file(directory: Path) -> None:
             pass
     report("policy_file", "FAIL" if problems else "PASS",
            "; ".join(problems) if problems else
-           "network and constant files load and act as expected; wrong sizes, NaN, bad actions and bad files are refused")
+           "network and fixed-speed files load and act as expected; wrong sizes, NaN, bad actions and bad files are refused")
 
 
 def check_carry_over(directory: Path) -> None:
@@ -226,8 +227,8 @@ def check_carry_over(directory: Path) -> None:
     """
     seeds = list(range(6))
     for label, base_id, policy in (("pure MPC training environment", eval_env.BASE_ENV_IDS[eval_env.PURE_MPC_ENV_ID], None),
-                                   ("reference-speed training environment, constant 10 m/s",
-                                    eval_env.BASE_ENV_IDS[eval_env.REFSPEED_ENV_ID], constant(10.0))):
+                                   ("desired-speed training environment, pure MPC at 10 m/s",
+                                    eval_env.BASE_ENV_IDS[eval_env.REFSPEED_ENV_ID], pure_mpc(10.0))):
         reused = raw_env(base_id, "L3")
         sequential = {}
         try:
@@ -259,7 +260,7 @@ FINGERPRINT_CASES = [("mpc", "L3", 0), ("mpc", "L3", 2), ("policy", "L3", 0), ("
 
 
 def fingerprints(directory: Path) -> dict:
-    artifact = constant_file(directory, 10.0)
+    artifact = pure_mpc_file(directory, 10.0)
     return {f"{method}/{level}/{seed}": run_episode(method, level, seed, "benchmark.policies:load", artifact)["trace_sha256"]
             for method, level, seed in FINGERPRINT_CASES}
 

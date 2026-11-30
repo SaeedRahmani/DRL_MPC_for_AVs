@@ -2,11 +2,12 @@
 
 Examples, run from ``src_ray_version``::
 
-    # A policy file in the benchmark interface (the policy sets the MPC reference speed)
-    python -m benchmark.evaluate --method policy --artifact benchmark/artifacts/constant_10mps.npz \
-        --level L3 --seeds 0-99 --workers 8 --output outputs/constant10_L3.json
+    # A policy file in the benchmark interface (the file sets the desired speed of the MPC):
+    # pure MPC with a fixed desired speed, or MPC-RL
+    python -m benchmark.evaluate --method policy --artifact benchmark/artifacts/pure_mpc_15mps.npz \
+        --level L3 --seeds 0-99 --workers 8 --output outputs/pure_mpc_15mps_L3.json
 
-    # The pure MPC controller of the paper (the action is ignored)
+    # The pure MPC environment of the paper (desired speed 10 m/s, the action is ignored)
     python -m benchmark.evaluate --method mpc --level L3 --seeds 0-99 --output outputs/mpc_L3.json
 
     # The seeds of an AutoKaggle Lite package
@@ -282,7 +283,8 @@ def evaluate(method: str, level: str, seeds: list[int], loader: str | None = Non
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Seeded reference evaluation of the intersection benchmark.")
     parser.add_argument("--method", choices=["policy", "mpc"], required=True,
-                        help="policy: a policy file sets the MPC reference speed. mpc: the pure MPC controller.")
+                        help="policy: a policy file sets the desired speed of the MPC (pure MPC with a fixed desired speed, "
+                             "or MPC-RL). mpc: the pure MPC environment of the paper, desired speed 10 m/s.")
     parser.add_argument("--artifact", help="policy file (.npz), for --method policy")
     parser.add_argument("--loader", default="benchmark.policies:load", help="module:function that loads the artifact")
     parser.add_argument("--level", choices=list(eval_env.LEVELS), default="L3",

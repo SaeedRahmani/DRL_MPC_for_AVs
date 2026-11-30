@@ -19,7 +19,7 @@ Checks before the file is accepted:
 Both checks compare actions after the limit to [-1, 1]. RLlib returns the mean
 of the action distribution without that limit, so its action can be outside
 the action space for an unusual observation. The environment limits the
-reference speed to 0..15 m/s, which has the same effect as the limit on the
+desired speed to 0..15 m/s, which has the same effect as the limit on the
 action. The exported policy applies the limit itself, so its output is always
 inside the declared action space.
 """

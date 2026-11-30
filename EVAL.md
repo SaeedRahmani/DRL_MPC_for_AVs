@@ -13,16 +13,27 @@ caution, and keep that performance in conditions that were not seen in training.
 ## The benchmark (version 0)
 
 The ego vehicle makes an unprotected left turn (south to west) through a four-way intersection. The
-other vehicles do not yield. A fixed MPC tracks a fixed reference path. **The policy under test sets
-the reference speed of that MPC, ten times per second.** The score is the fraction of seeded episodes
+other vehicles do not yield. A fixed MPC tracks a fixed reference path at a desired speed. Its
+collision-avoidance rule lowers that speed when it predicts a conflict. **The policy under test sets
+the desired speed of that MPC, ten times per second.** The score is the fraction of seeded episodes
 in which the ego vehicle arrives without a collision.
+
+Two kinds of controller use this interface. Both have the same MPC and the same collision-avoidance
+rule. They differ only in what sets the desired speed.
+
+| Controller | What sets the desired speed |
+|---|---|
+| Pure MPC | One fixed value. Nothing is learned. The paper uses 10 m/s. The maximum is 15 m/s. |
+| MPC-RL | A learned policy changes the value at every control step, from the observation. |
+
+In the environment code the desired speed is the reference speed (`ref_speed`).
 
 | Item | Value |
 |---|---|
 | Environment ID | `mpcrl-intersection-refspeed-eval-v0` (register it with `import benchmark.eval_env`) |
 | Arguments | `level`: `"L1"`, `"L2"`, `"L3"` (default) or `"L4"` |
 | Observation | 86 `float32` values, see below |
-| Action | 1 `float32` in [-1, 1]. Reference speed = (action + 1) / 2 x 15 m/s, limited to 0..15 m/s |
+| Action | 1 `float32` in [-1, 1]. Desired speed = (action + 1) / 2 x 15 m/s, limited to 0..15 m/s |
 | Control rate | 10 Hz (simulation at 30 Hz) |
 | Episode end | collision, arrival, or exactly 130 control steps (13 s) |
 | Metric | success rate = successes / episodes |
@@ -73,22 +84,25 @@ objects, so loading it cannot run code. It needs only NumPy.
 
 ```python
 from benchmark.policies import load
-policy = load("benchmark/artifacts/constant_10mps.npz")
+policy = load("benchmark/artifacts/pure_mpc_15mps.npz")
 policy.reset()                     # at the start of an episode
 action = policy.act(observation)   # 86 floats -> array of 1 float in [-1, 1]
 ```
 
 | File in `src_ray_version/benchmark/artifacts/` | What it is |
 |---|---|
-| `constant_10mps.npz` | Always commands 10 m/s, the nominal speed of the pure MPC controller. No learning. |
-| `constant_15mps.npz` | Always commands 15 m/s, the maximum. No learning. **The best policy found so far: the score to beat.** |
-| `mpcrl_retrained_ckpt11.npz` | PPO policy (86-512-256 tanh network), retrained in September 2026 with the hyper-parameters of the paper. **It is not the checkpoint behind the tables of the paper.** |
+| `pure_mpc_10mps.npz` | Pure MPC with the desired speed fixed at 10 m/s, the value of the paper. No learning. |
+| `pure_mpc_15mps.npz` | Pure MPC with the desired speed fixed at 15 m/s, the maximum. No learning. **The best controller found so far: the score to beat.** |
+| `mpcrl_retrained_ckpt11.npz` | MPC-RL. A PPO policy (86-512-256 tanh network) sets the desired speed at every step. Retrained in September 2026 with the hyper-parameters of the paper; checkpoint 11, after about 0.45 million training steps. **It is not the checkpoint behind the tables of the paper.** |
+
+`python -m benchmark.policies fixed-speed --speed 12.5 --output my_file.npz` writes a pure MPC file
+for another desired speed.
 
 `python -m benchmark.export_policy` writes such a file from an RLlib PPO checkpoint. It refuses to
 write the file unless the exported network gives the same actions as RLlib. That step needs Ray and
 Torch. Nothing else in this package does.
 
-To write your own file, see `save_mlp` and `save_constant` in `benchmark/policies.py`. A different
+To write your own file, see `save_mlp` and `save_fixed_speed` in `benchmark/policies.py`. A different
 loader is possible: any `module:function` that takes the file path and returns an object with
 `act(observation)`.
 
@@ -104,15 +118,16 @@ pip install --only-binary :all: --require-hashes -r benchmark/requirements.lock
 
 python -m benchmark.selfcheck          # optional, about 5 minutes: checks the properties listed below
 
-python -m benchmark.evaluate --method policy --artifact benchmark/artifacts/constant_10mps.npz \
-    --level L3 --seeds 0-999 --workers 8 --output outputs/constant10_L3.json
+python -m benchmark.evaluate --method policy --artifact benchmark/artifacts/pure_mpc_15mps.npz \
+    --level L3 --seeds 0-999 --workers 8 --output outputs/pure_mpc_15mps_L3.json
 ```
 
 The last line of the output states the success rate with a 95% Wilson interval. The JSON file holds
 one record per seed, the Git commit, the package versions, and a SHA-256 of each trajectory.
 
-`--method mpc` runs the pure MPC controller of the paper in `mpc-intersection-eval-v0`. That
-environment ignores the action. It exists to reproduce the pure MPC baseline, not to score policies.
+`--method mpc` runs the pure MPC environment of the paper, `mpc-intersection-eval-v0`, with its
+desired speed of 10 m/s. That environment ignores the action. It exists to reproduce the pure MPC
+numbers of the paper, not to score policy files.
 
 Do not set `PYTHONPATH`. `import benchmark` puts this checkout first and stops with an error if
 `highway_env` or `utils` would come from another installation.
@@ -157,8 +172,8 @@ Checked by hand, on one machine: three Python environments built separately from
 gave identical trajectories.
 
 Checked by hand, on a second machine with another Intel CPU model (Xeon Gold 6248R and 6226R): the
-trajectories of seeds 0 to 99 at L3 were identical for pure MPC, `constant_10mps.npz` and
-`mpcrl_retrained_ckpt11.npz`.
+trajectories of seeds 0 to 99 at L3 were identical for the pure MPC environment of the paper, for pure
+MPC at 10 m/s as a policy file, and for `mpcrl_retrained_ckpt11.npz`.
 
 Not checked: identical trajectories on another CPU family or operating system.
 
@@ -173,7 +188,7 @@ numbers with that in mind.
 3. **One environment object for all episodes.** The MPC keeps its last solution as a warm start, and
    the pure MPC environment keeps its collision memory. `reset()` clears neither. An episode then
    depends on the episode before it. In a test with six seeds at L3, five of six trajectories changed
-   in the reference-speed environment and one of six in the pure MPC environment. No outcome changed
+   in the desired-speed environment and one of six in the pure MPC environment. No outcome changed
    in that small test.
 
 This protocol uses a new simulator instance for every episode, which removes the third effect.
@@ -183,60 +198,67 @@ This protocol uses a new simulator instance for every episode, which removes the
 Seeds 0 to 999 at each traffic level, measured with `benchmark.evaluate` at commit `eaf1f0b` on two
 compute nodes of one cluster. Success rate, with the 95% Wilson interval in parentheses.
 
-| Controller | L1 | L2 | L3 |
-|---|---|---|---|
-| Pure MPC (`--method mpc`) | 91.2% (89.3 to 92.8) | 75.1% (72.3 to 77.7) | 61.4% (58.3 to 64.4) |
-| `constant_10mps.npz` | 91.2% (89.3 to 92.8) | 75.1% (72.3 to 77.7) | 61.5% (58.4 to 64.5) |
-| `constant_15mps.npz` | **99.0%** (98.2 to 99.5) | **82.6%** (80.1 to 84.8) | **66.4%** (63.4 to 69.3) |
-| `mpcrl_retrained_ckpt11.npz` | 91.0% (89.1 to 92.6) | 75.2% (72.4 to 77.8) | 60.7% (57.6 to 63.7) |
+| Controller | Desired speed | L1 | L2 | L3 |
+|---|---|---|---|---|
+| Pure MPC, environment of the paper (`--method mpc`) | 10 m/s | 91.2% (89.3 to 92.8) | 75.1% (72.3 to 77.7) | 61.4% (58.3 to 64.4) |
+| Pure MPC (`pure_mpc_10mps.npz`) | 10 m/s | 91.2% (89.3 to 92.8) | 75.1% (72.3 to 77.7) | 61.5% (58.4 to 64.5) |
+| Pure MPC (`pure_mpc_15mps.npz`) | 15 m/s, the maximum | **99.0%** (98.2 to 99.5) | **82.6%** (80.1 to 84.8) | **66.4%** (63.4 to 69.3) |
+| MPC-RL, retrained (`mpcrl_retrained_ckpt11.npz`) | set by the policy at every step | 91.0% (89.1 to 92.6) | 75.2% (72.4 to 77.8) | 60.7% (57.6 to 63.7) |
 
-Constant reference speed at L3, 1,000 seeds each:
+Pure MPC with other fixed desired speeds at L3, 1,000 seeds each:
 
-| Commanded speed | 0 m/s | 2.5 | 5 | 7.5 | 10 | 12.5 | 15 m/s |
+| Desired speed | 0 m/s | 2.5 | 5 | 7.5 | 10 | 12.5 | 15 m/s |
 |---|---|---|---|---|---|---|---|
 | Success | 26.2% | 55.3% | 57.4% | 60.0% | 61.5% | 64.0% | 66.4% |
 | Collision | 38.9% | 42.0% | 41.1% | 38.6% | 36.9% | 35.4% | 33.4% |
 | Timeout | 34.9% | 2.7% | 1.5% | 1.4% | 1.6% | 0.6% | 0.2% |
 
-A constant command of 12.5 m/s gave 97.7% at L1 and 82.3% at L2. No episode ended off the road.
+Pure MPC with a desired speed of 12.5 m/s gave 97.7% at L1 and 82.3% at L2. No episode ended off the
+road.
 
 `src_ray_version/benchmark/results/seeds_0-999/` holds `summary.json` (the counts of each run) and
 `outcomes.csv` (the outcome and the number of steps for each seed and run). `results/L3_seeds_0-99/`
-holds the complete result files of the first 100 seeds at commit `bf80f73`, with a SHA-256 of each
-trajectory.
+holds complete result files for the first 100 seeds, with a SHA-256 of each trajectory. Each file
+names the commit at which it was measured.
 
 Read these numbers with care.
 
-- **The scores to beat are those of the constant maximum command: 99.0%, 82.6% and 66.4%.** The
-  success rate rises with the commanded speed, and `constant_15mps.npz` is the best policy found so
-  far. It needs no learning. On the same seeds it succeeded where pure MPC failed in 80, 121 and 126
-  episodes at L1, L2 and L3, and failed where pure MPC succeeded in 2, 46 and 76 (exact McNemar test,
-  p < 0.001 at each level).
-- **The retrained MPC-RL policy does not differ from pure MPC.** Paired on the same seeds: p = 0.82
-  at L1, 1.00 at L2 and 0.57 at L3. Seeds 0 to 99 were used to select checkpoint 11 from 49
-  checkpoints in September 2026. On those 100 seeds it scored 59% against 54% for pure MPC. On seeds
-  100 to 999 it scored 60.9% against 62.2%. The first difference was selection on a small sample.
+- **The scores to beat are those of pure MPC at the maximum desired speed: 99.0%, 82.6% and 66.4%.**
+  The success rate of pure MPC rises with its desired speed, and 15 m/s gives the best controller
+  found so far. It needs no learning. On the same seeds it succeeded where pure MPC at 10 m/s (in the
+  environment of the paper) failed in 80, 121 and 126 episodes at L1, L2 and L3, and failed where
+  that controller succeeded in 2, 46 and 76 (exact McNemar test, p < 0.001 at each level).
+- **The retrained MPC-RL policy does not differ from pure MPC at 10 m/s.** Paired on the same seeds:
+  p = 0.82 at L1, 1.00 at L2 and 0.57 at L3. It is an early checkpoint, after about 0.45 million
+  training steps; the paper trains for 4 million. Seeds 0 to 99 were used to select checkpoint 11
+  from 49 checkpoints in September 2026. On those 100 seeds it scored 59% against 54% for pure MPC.
+  On seeds 100 to 999 it scored 60.9% against 62.2%. The first difference was selection on a small
+  sample.
 - **These numbers are not a comparison with the tables of the paper.** The protocol differs from the
   evaluation scripts of the paper (see above), and the MPC-RL policy of the paper has not been
   measured with this protocol. The policy file of this benchmark is another checkpoint, from a later
   training run.
-- `constant_10mps.npz` and pure MPC had the same outcome in 998, 1,000 and 996 of 1,000 seeds at L1,
-  L2 and L3. Their trajectories are not identical.
+- The two forms of pure MPC at 10 m/s, `--method mpc` and `pure_mpc_10mps.npz`, had the same outcome
+  in 998, 1,000 and 996 of 1,000 seeds at L1, L2 and L3. Their trajectories are not identical.
 - One thousand episodes give an interval of about 3 points on each side at L3. A difference of 1 or 2
   points between two controllers is not a result.
+- At commit `eaf1f0b` the two pure MPC files had the names `constant_10mps.npz` and
+  `constant_15mps.npz`. The present files have other bytes and give the same trajectories (checked on
+  seeds 0 to 9 at L3).
 
 ## Limits
 
-- **The reference speed has limited authority over the real speed.** At L3 the mean speed of the ego
-  vehicle was 6.1 m/s with a constant command of 0 m/s, and 9.7 m/s with a constant command of
-  15 m/s. A command of 0 m/s does not stop the vehicle: 26.2% of those episodes arrive. This is the
+- **The desired speed has limited authority over the real speed.** At L3 the mean speed of the ego
+  vehicle was 6.1 m/s with a desired speed of 0 m/s, and 9.7 m/s with a desired speed of 15 m/s. A
+  desired speed of 0 m/s does not stop the vehicle: 26.2% of those episodes arrive. This is the
   behavior of the environments of the paper. This protocol does not change it.
 - **Any exit lane counts as arrival.** `has_arrived` does not test the destination. In this benchmark
   the MPC follows a fixed left-turn path, so the policy cannot choose another exit. A benchmark in
   which the policy steers must test the destination.
-- **The pure MPC controller and the end-to-end PPO baseline of the paper are not policies in this
-  interface.** `constant_10mps.npz` is the nearest equivalent of pure MPC here. It is close to, but
-  not identical with, `--method mpc`.
+- **The pure MPC environment of the paper (`--method mpc`) and the end-to-end PPO baseline of the
+  paper are not policy files in this interface.** `pure_mpc_10mps.npz` is pure MPC at the same
+  desired speed as a policy file. Its outcomes agree with `--method mpc` for nearly all seeds, but
+  the trajectories are not identical.
 - **The policy runs in the same process as the simulator.** It could read hidden state or change the
   environment. The evaluation seeds are visible. This protocol is for trusted use. It is not a
   blind test.

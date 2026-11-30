@@ -41,9 +41,10 @@ LEVEL_ALIASES = {
 CONTROL_HZ = 10
 MAX_EPISODE_STEPS = 130  # 13 s at 10 Hz
 
-# The policy sets the MPC reference speed. This is the benchmark interface.
+# The policy sets the desired speed of the MPC (ref_speed in the environment code).
+# This is the benchmark interface: pure MPC with a fixed desired speed, and MPC-RL.
 REFSPEED_ENV_ID = "mpcrl-intersection-refspeed-eval-v0"
-# The MPC drives alone and ignores the action. For the pure MPC baseline only.
+# The pure MPC environment of the paper: desired speed 10 m/s, the action is ignored.
 PURE_MPC_ENV_ID = "mpc-intersection-eval-v0"
 
 BASE_ENV_IDS = {

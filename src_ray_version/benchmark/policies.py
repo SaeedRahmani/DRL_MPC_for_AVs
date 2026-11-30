@@ -1,4 +1,4 @@
-"""Single-file policies for the reference-speed benchmark.
+"""Single-file policies for the intersection benchmark.
 
 A policy file is a NumPy ``.npz`` archive without pickled objects. It needs
 only NumPy to load, so an evaluation does not need Ray or Torch.
@@ -9,15 +9,18 @@ Interface (the one that AutoKaggle Lite and ``benchmark.evaluate`` call)::
     policy.reset()                  # at the start of each episode
     action = policy.act(observation)  # observation: 86 floats -> action: 1 float in [-1, 1]
 
-The environment maps the action to the MPC reference speed:
-``speed = (action + 1) / 2 * 15`` m/s, limited to 0..15 m/s.
+The environment maps the action to the desired speed of the MPC (``ref_speed``
+in the environment code): ``speed = (action + 1) / 2 * 15`` m/s, limited to
+0..15 m/s. The MPC tracks that speed. Its collision-avoidance rule can lower it.
 
 Two kinds of policy file exist:
 
-- ``mlp``: a feed-forward network. ``benchmark.export_policy`` writes one from
-  an RLlib PPO checkpoint and checks that it gives the same actions.
-- ``constant``: one fixed action. A constant 10 m/s is the nominal speed of the
-  pure MPC controller, so this is the no-learning reference in the same interface.
+- ``mlp``: MPC-RL. A feed-forward network sets the desired speed at every
+  control step. ``benchmark.export_policy`` writes one from an RLlib PPO
+  checkpoint and checks that it gives the same actions.
+- ``fixed_speed``: pure MPC. The desired speed has one fixed value and nothing
+  is learned. The pure MPC controller of the paper uses 10 m/s. The maximum is
+  15 m/s.
 """
 from __future__ import annotations
 
@@ -29,7 +32,7 @@ FORMAT = "mpcrl-refspeed-policy-v1"
 OBSERVATION_SIZE = 86
 ACTION_SIZE = 1
 MAX_REF_SPEED = 15.0  # m/s, IntersectionMpcEnv_noCA.MAX_REF_SPEED
-NOMINAL_MPC_SPEED = 10.0  # m/s, the speed of the fixed reference trajectory
+NOMINAL_MPC_SPEED = 10.0  # m/s, the desired speed of the pure MPC controller of the paper
 
 _ACTIVATIONS = {
     "tanh": np.tanh,
@@ -39,14 +42,14 @@ _ACTIVATIONS = {
 
 
 def speed_to_action(speed: float) -> float:
-    """Action that commands ``speed`` (m/s) as the MPC reference speed."""
+    """Action that sets ``speed`` (m/s) as the desired speed of the MPC."""
     if not 0.0 <= speed <= MAX_REF_SPEED:
-        raise ValueError(f"The reference speed must be in 0..{MAX_REF_SPEED} m/s.")
+        raise ValueError(f"The desired speed must be in 0..{MAX_REF_SPEED} m/s.")
     return 2.0 * speed / MAX_REF_SPEED - 1.0
 
 
 def action_to_speed(action: float) -> float:
-    """Reference speed (m/s) that the environment derives from ``action``."""
+    """Desired speed (m/s) that the environment derives from ``action``."""
     return float(np.clip((float(action) + 1.0) / 2.0 * MAX_REF_SPEED, 0.0, MAX_REF_SPEED))
 
 
@@ -59,14 +62,14 @@ def _check_observation(observation) -> np.ndarray:
     return x
 
 
-class ConstantPolicy:
-    """Always commands the same reference speed."""
+class FixedSpeedPolicy:
+    """Pure MPC: the desired speed has one fixed value. Nothing is learned."""
 
-    kind = "constant"
+    kind = "fixed_speed"
 
     def __init__(self, action: float, description: str = ""):
         if not -1.0 <= float(action) <= 1.0:
-            raise ValueError("A constant action must be in [-1, 1].")
+            raise ValueError("A fixed-speed action must be in [-1, 1].")
         self._action = np.array([float(action)], dtype=np.float32)
         self.description = description
 
@@ -79,7 +82,10 @@ class ConstantPolicy:
 
 
 class MLPPolicy:
-    """Deterministic feed-forward policy: the mean action, limited to [-1, 1]."""
+    """MPC-RL: a deterministic feed-forward policy sets the desired speed at every step.
+
+    The output is the mean action, limited to [-1, 1].
+    """
 
     kind = "mlp"
 
@@ -115,10 +121,10 @@ class MLPPolicy:
         return np.clip(mean, -1.0, 1.0).astype(np.float32)
 
 
-def save_constant(path, action: float, description: str = "") -> Path:
-    ConstantPolicy(action)  # validates
+def save_fixed_speed(path, action: float, description: str = "") -> Path:
+    FixedSpeedPolicy(action)  # validates
     path = Path(path)
-    np.savez(path, format=np.array(FORMAT), kind=np.array("constant"), description=np.array(description),
+    np.savez(path, format=np.array(FORMAT), kind=np.array("fixed_speed"), description=np.array(description),
              action=np.array([float(action)], dtype=np.float32))
     return path
 
@@ -154,11 +160,11 @@ def load(artifact_path):
         raise ValueError(f"{path} does not have the format {FORMAT}.")
     kind = str(content.get("kind", ""))
     description = str(content.get("description", ""))
-    if kind == "constant":
+    if kind in ("fixed_speed", "constant"):  # "constant" is the earlier name of this kind
         action = np.asarray(content.get("action", [])).reshape(-1)
         if action.shape != (ACTION_SIZE,):
-            raise ValueError("A constant policy needs exactly one action value.")
-        return ConstantPolicy(float(action[0]), description)
+            raise ValueError("A fixed-speed policy needs exactly one action value.")
+        return FixedSpeedPolicy(float(action[0]), description)
     if kind == "mlp":
         layers = int(content.get("layers", 0))
         if not 1 <= layers <= 16 or any(f"{p}{i}" not in content for i in range(layers) for p in "Wb"):
@@ -169,27 +175,27 @@ def load(artifact_path):
 
 
 def main(argv=None) -> int:
-    """Write a constant-speed policy file, or describe a policy file."""
+    """Write a pure MPC policy file (one fixed desired speed), or describe a policy file."""
     import argparse
 
     parser = argparse.ArgumentParser(description=main.__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    constant = commands.add_parser("constant", help="write a policy that always commands one reference speed")
-    constant.add_argument("--speed", type=float, required=True, help=f"reference speed in m/s, 0..{MAX_REF_SPEED}")
-    constant.add_argument("--output", required=True)
-    constant.add_argument("--description", default="")
+    fixed = commands.add_parser("fixed-speed", help="write a pure MPC policy file: the desired speed has one fixed value")
+    fixed.add_argument("--speed", type=float, required=True, help=f"desired speed in m/s, 0..{MAX_REF_SPEED}")
+    fixed.add_argument("--output", required=True)
+    fixed.add_argument("--description", default="")
     describe = commands.add_parser("describe", help="print what a policy file contains")
     describe.add_argument("path")
     args = parser.parse_args(argv)
-    if args.command == "constant":
-        text = args.description or f"Constant MPC reference speed of {args.speed:g} m/s."
-        print("wrote", save_constant(args.output, speed_to_action(args.speed), text))
+    if args.command == "fixed-speed":
+        text = args.description or f"Pure MPC with the desired speed fixed at {args.speed:g} m/s. No learning."
+        print("wrote", save_fixed_speed(args.output, speed_to_action(args.speed), text))
     else:
         policy = load(args.path)
         print(f"kind: {policy.kind}\ndescription: {policy.description}")
-        if policy.kind == "constant":
+        if policy.kind == "fixed_speed":
             action = float(policy.act(np.zeros(OBSERVATION_SIZE, dtype=np.float32))[0])
-            print(f"action: {action:.6f}  (reference speed {action_to_speed(action):.3f} m/s)")
+            print(f"action: {action:.6f}  (desired speed {action_to_speed(action):.3f} m/s)")
         else:
             print("layers:", " -> ".join([str(OBSERVATION_SIZE)] + [str(w.shape[0]) for w in policy.weights]),
                   f"\nactivation: {policy.activation}")
