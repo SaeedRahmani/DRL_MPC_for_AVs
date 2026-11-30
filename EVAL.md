@@ -244,7 +244,7 @@ Read these numbers with care.
   points between two controllers is not a result.
 - At commit `eaf1f0b` the two pure MPC files had the names `constant_10mps.npz` and
   `constant_15mps.npz`. The present files have other bytes and give the same trajectories (checked on
-  seeds 0 to 9 at L3).
+  seeds 0 to 99 at L3).
 
 ## Limits
 
